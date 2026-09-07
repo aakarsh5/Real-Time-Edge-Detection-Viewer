@@ -28,7 +28,7 @@ class UserRepository:
             users = data['users']
 
         if not self.verify_email(email):
-            return
+            return False
 
         max_id = 0
         if users:
@@ -39,46 +39,39 @@ class UserRepository:
             "name": name,
             "email":email
         }
-
-        # Check If User Is Already Present
-        for user in users:
-            if user['email'] == email:
-                print("User Is Already Present In Database ")
-                return
-
         # Add User In Database
         users.append(new_user)
         with self.users_file.open("w", encoding='utf-8') as file:
             json.dump(data, file, indent=4)
-            print("New User Added Succesfully")
+        return True
 
     # Search User
-    def get_user(self, name = None, email = None):
-
-        if name is not None and email is not None:
-            print("Please Provide Either Name Or Email, Not Both")
-            return
-        elif name is None and email is None:
-            print("Please Provide Either Name Or Email")
-            return
+    def get_user(self, name = None, email = None)-> list:
 
         with self.users_file.open("r", encoding='utf-8') as file:
             data = json.load(file)
             users = data["users"]
 
         if name is not None:
-            result = [
+            return  [
                 user for user in users
                 if user['name'].lower() == name.lower()
             ]
-        else:
-            result = [
+        elif email is not None:
+            return [
                 user for user in users
                 if user['email'].lower() == email.lower()
             ]
 
-        return result
+        return []
 
+    # Get All Users
+    def get_all_users(self):
+        with self.users_file.open("r", encoding='utf-8') as file:
+            data = json.load(file)
+        users = data['users']
+
+        return users
 
     # Update User In Database
     def update_user(self, id, name = None, email = None):
@@ -87,35 +80,42 @@ class UserRepository:
         with self.users_file.open("r", encoding='utf-8') as file:
             data = json.load(file)
             users = data["users"]
+        user_found = False
+
         for user in users:
             if user["id"] == id:
+                user_found = True
                 if email is not None:
-                    if self.verify_email(email):
-                        user["email"] = email
+                    if not self.verify_email(email, id):
+                        return "email_exist"
+                    user["email"] = email
+                        
                 if name is not None:
                     user["name"] = name
-                print("User updated Succesfully")
+                break
 
+        if not user_found:
+            return "not_found"
         with self.users_file.open("w", encoding='utf-8') as file:
             json.dump(data, file, indent= 4)
-        return
+        return True
 
         # Check email is unique
-    def verify_email(self, email) -> bool:
+    def verify_email(self, email, id = None) -> bool:
 
         with self.users_file.open('r', encoding='utf-8') as file:
             data = json.load(file)
             users = data['users']
 
         for user in users:
-            if user['email'] == email:
+            if user['id'] != id and user['email'].lower() == email.lower():
                 print("Email already exist")
                 return False
 
         return True
 
     # Delete User
-    def delete_user(self, id):
+    def delete_user(self, id)-> bool:
         # Load all the users
         with self.users_file.open("r", encoding='utf-8') as file:
             data = json.load(file)
@@ -127,16 +127,12 @@ class UserRepository:
                 target_user = user
 
         if target_user is None:
-            print("User not found")
-            return
+            return False
         else:
             users.remove(target_user)
-            print("User deleted Succesfully")
 
         with self.users_file.open("w", encoding='utf-8') as file:
             json.dump(data, file, indent=4)
-        return
-
-    
+        return True
 
 

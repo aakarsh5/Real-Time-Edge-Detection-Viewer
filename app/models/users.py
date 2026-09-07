@@ -1,6 +1,6 @@
 # Handle Single User
 from dataclasses import dataclass
-from repositories.user_repository import add_user, get_user, update_user, delete_user
+from pydantic import BaseModel
 
 @dataclass
 class user:
@@ -8,3 +8,10 @@ class user:
     name: str
     email: str
 
+class UserCreate(BaseModel):
+    name: str
+    email: str
+
+class UserUpdate(BaseModel):
+    name: str | None = None
+    email: str | None = None
