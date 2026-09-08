@@ -1,22 +1,29 @@
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Depends
 from app.repositories.user_repository import UserRepository
 from app.models.users import UserCreate, UserUpdate
+from sqlalchemy.orm import Session
+from app.database.dependencies import get_db
 
 app = FastAPI()
-user_repository = UserRepository()
 
 @app.get("/")
 def hello():
     return {"message":"Hello Nexora"}
 
 @app.get("/users")
-def get_users(name: str | None = None, email: str | None = None):
+def get_users(
+    name: str | None = None,
+    email: str | None = None,
+    db:Session=Depends(get_db)
+    ):
 
     if name is not None and email is not None:
         raise HTTPException(
             status_code=400,
             detail="Please Provide either name or email not both"
         )
+
+    user_repository = UserRepository(db)
 
     if name is None and email is None:
         return user_repository.get_all_users()
@@ -28,7 +35,10 @@ def get_users(name: str | None = None, email: str | None = None):
     return success
 
 @app.post("/users")
-def create_user(user:UserCreate):
+def create_user(user:UserCreate, db:Session = Depends(get_db)):
+
+    user_repository = UserRepository(db)
+
     success = user_repository.add_user(
         user.name,
         user.email
@@ -43,7 +53,8 @@ def create_user(user:UserCreate):
     return {"message": "User Created Succesfully"}
 
 @app.patch("/users/{user_id}")
-def update_user(user_id: int, user:UserUpdate):
+def update_user(user_id: int, user:UserUpdate, db:Session= Depends(get_db)):
+    user_repository= UserRepository(db)
     success = user_repository.update_user(
         user_id,
         name = user.name,
@@ -62,7 +73,8 @@ def update_user(user_id: int, user:UserUpdate):
     return {"message": "User Updated Successfully"}
 
 @app.delete("/users/{user_id}")
-def delete_user(user_id:int):
+def delete_user(user_id:int, db:Session= Depends(get_db)):
+    user_repository =UserRepository(db)
     success = user_repository.delete_user(
         user_id
     )

@@ -1,138 +1,89 @@
 # CRUD Functions For All The Users
-from pathlib import Path
-import json
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+from app.models.user import User
+
 
 class UserRepository:
 
-    def __init__(self) -> None:
-        self.data_dir = Path("data")
-        self.users_file = self.data_dir/"users.json"
-
-        self._initialize_users_file()
-
-    # Initialize User Database
-    def _initialize_users_file(self):
-
-        self.data_dir.mkdir(parents=True, exist_ok=True)
-
-        if not self.users_file.exists():
-            with self.users_file.open("w", encoding="utf-8") as file:
-                json.dump({"users":[]}, file, indent= 4)
+    def __init__(self, session:Session) -> None:
+        self.session = session
 
     # Add User In Database
     def add_user(self, name, email):
 
-        # Get ID
-        with self.users_file.open("r", encoding='utf-8') as file:
-            data = json.load(file)
-            users = data['users']
+        existing_user = self.session.scalar(
+            select(User).where(User.email.ilike(email))
+        )
 
-        if not self.verify_email(email):
+        if existing_user:
             return False
 
-        max_id = 0
-        if users:
-            max_id = max(user['id'] for user in users)
+        new_user = User(
+            name= name,
+            email= email
+        )
 
-        new_user = {
-            "id": max_id + 1,
-            "name": name,
-            "email":email
-        }
-        # Add User In Database
-        users.append(new_user)
-        with self.users_file.open("w", encoding='utf-8') as file:
-            json.dump(data, file, indent=4)
+        self.session.add(new_user)
+        self.session.commit()
+
         return True
-
+    
     # Search User
-    def get_user(self, name = None, email = None)-> list:
-
-        with self.users_file.open("r", encoding='utf-8') as file:
-            data = json.load(file)
-            users = data["users"]
+    def get_user(self, name = None, email = None):
 
         if name is not None:
-            return  [
-                user for user in users
-                if user['name'].lower() == name.lower()
-            ]
+            statement = select(User).where(User.name.ilike(name))
         elif email is not None:
-            return [
-                user for user in users
-                if user['email'].lower() == email.lower()
-            ]
-
-        return []
+           statement = select(User).where(User.email.ilike(email))
+        else:
+            return []
+        users = self.session.scalars(statement).all()
+        return users
 
     # Get All Users
     def get_all_users(self):
-        with self.users_file.open("r", encoding='utf-8') as file:
-            data = json.load(file)
-        users = data['users']
 
-        return users
+        statement = select(User)
+        return self.session.scalars(statement).all()
 
     # Update User In Database
     def update_user(self, id, name = None, email = None):
 
         # Get Users
-        with self.users_file.open("r", encoding='utf-8') as file:
-            data = json.load(file)
-            users = data["users"]
-        user_found = False
+        user = self.session.get(User,id)
 
-        for user in users:
-            if user["id"] == id:
-                user_found = True
-                if email is not None:
-                    if not self.verify_email(email, id):
-                        return "email_exist"
-                    user["email"] = email
-                        
-                if name is not None:
-                    user["name"] = name
-                break
+        if user is None:
+            return "User not found"
 
-        if not user_found:
-            return "not_found"
-        with self.users_file.open("w", encoding='utf-8') as file:
-            json.dump(data, file, indent= 4)
-        return True
+        if email is not None:
+            existing_user = self.session.scalar(
+                select(User).where(
+                    User.email.ilike(email),
+                    User.id != id
+                )
+            )
+            if existing_user:
+                return "User already exist"
+            user.email = email
 
-        # Check email is unique
-    def verify_email(self, email, id = None) -> bool:
-
-        with self.users_file.open('r', encoding='utf-8') as file:
-            data = json.load(file)
-            users = data['users']
-
-        for user in users:
-            if user['id'] != id and user['email'].lower() == email.lower():
-                print("Email already exist")
-                return False
+        if name is not None:
+            user.name = name
+        self.session.commit()
 
         return True
 
     # Delete User
-    def delete_user(self, id)-> bool:
-        # Load all the users
-        with self.users_file.open("r", encoding='utf-8') as file:
-            data = json.load(file)
-            users = data['users']
+    def delete_user(self, id):
 
-        target_user = None
-        for user in users:
-            if user['id'] == id:
-                target_user = user
+        user = self.session.get(User,id)
 
-        if target_user is None:
+        if user is None:
             return False
-        else:
-            users.remove(target_user)
 
-        with self.users_file.open("w", encoding='utf-8') as file:
-            json.dump(data, file, indent=4)
+        self.session.delete(user)
+        self.session.commit()
+        
         return True
 
 
