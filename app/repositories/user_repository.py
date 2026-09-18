@@ -10,7 +10,7 @@ class UserRepository:
         self.session = session
 
     # Add User In Database
-    def add_user(self, name, email):
+    def add_user(self, name, email, password_hash):
 
         existing_user = self.session.scalar(
             select(User).where(User.email.ilike(email))
@@ -21,7 +21,8 @@ class UserRepository:
 
         new_user = User(
             name= name,
-            email= email
+            email= email,
+            password_hash = password_hash
         )
 
         self.session.add(new_user)
@@ -48,13 +49,13 @@ class UserRepository:
         return self.session.scalars(statement).all()
 
     # Update User In Database
-    def update_user(self, id, name = None, email = None):
+    def update_user(self, user_id, name = None, email = None):
 
         # Get Users
-        user = self.session.get(User,id)
+        user = self.session.get(User,user_id)
 
         if user is None:
-            return "User not found"
+            return "not_found"
 
         if email is not None:
             existing_user = self.session.scalar(
@@ -64,7 +65,7 @@ class UserRepository:
                 )
             )
             if existing_user:
-                return "User already exist"
+                return "email_exists"
             user.email = email
 
         if name is not None:
@@ -74,16 +75,16 @@ class UserRepository:
         return True
 
     # Delete User
-    def delete_user(self, id):
+    def delete_user(self, user_id):
 
-        user = self.session.get(User,id)
+        user = self.session.get(User,user_id)
 
         if user is None:
             return False
 
         self.session.delete(user)
         self.session.commit()
-        
+
         return True
 
 

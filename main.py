@@ -3,6 +3,7 @@ from app.repositories.user_repository import UserRepository
 from app.models.users import UserCreate, UserUpdate
 from sqlalchemy.orm import Session
 from app.database.dependencies import get_db
+from app.services.auth_service import hash_password
 
 app = FastAPI()
 
@@ -38,16 +39,18 @@ def get_users(
 def create_user(user:UserCreate, db:Session = Depends(get_db)):
 
     user_repository = UserRepository(db)
+    password_hash = hash_password(user.password)
 
     success = user_repository.add_user(
         user.name,
-        user.email
+        user.email,
+        password_hash
     )
 
     if not success:
         raise HTTPException(
             status_code = 400,
-            detail="Email already exist "
+            detail="Email already exists"
         )
 
     return {"message": "User Created Succesfully"}
